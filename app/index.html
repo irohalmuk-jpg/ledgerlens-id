@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LedgerLens ID — bukti keuangan bersitasi</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+textarea,input{width:100%;padding:.6rem;margin:.3rem 0 1rem;box-sizing:border-box}
+button{padding:.6rem 1.2rem;cursor:pointer}
+.card{border:1px solid #ccc;border-radius:10px;padding:1rem;margin-top:1rem}
+.abstain{border-color:#c0392b}.ok{border-color:#1e8449}
+small{color:#555}li{word-break:break-word}
+</style></head><body>
+<h1>LedgerLens ID</h1>
+<p>Agen bukti keuangan UMKM Indonesia. Setiap nominal yang disebut wajib
+punya sitasi baris sumber — angka karangan model ditahan gerbang bukti,
+bukan diteruskan. <small id="mode">memuat mode…</small></p>
+
+<label>Dokumen (invoice / voucher / mutasi, teks)</label>
+<textarea id="text" rows="6">Invoice INV-001 PT Contoh Medika Rp1.500.000
+Invoice INV-002 PT Contoh Medika Rp2.000.000,00
+Biaya kirim Rp750 ribu
+Retur barang (Rp250.000)</textarea>
+<label>Pertanyaan</label>
+<input id="q" value="Berapa totalnya dan nominal terbesar?">
+<button onclick="ask()">Tanya dengan bukti</button>
+<div id="out"></div>
+
+<h2>Rekonsiliasi dokumen vs mutasi bank</h2>
+<label>Mutasi bank</label>
+<textarea id="bank" rows="4">12/12 TRF PT CONTOH MEDIKA Rp1.500.000
+13/12 TRF PT CONTOH MEDIKA Rp2.000.000
+13/12 BIAYA ADMIN Rp6.500</textarea>
+<button onclick="rec()">Rekonsiliasi</button>
+<div id="rout"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+fetch('/api/health').then(r=>r.json()).then(d=>{
+  $('mode').textContent = d.mode==='token-factory-live'
+    ? 'Mode: Nebius Token Factory (live).'
+    : 'Mode: MOCK lokal (belum ada API key) — narasi deterministik dari baris bersitasi, bukan panggilan model.';
+}).catch(()=>{$('mode').textContent='Mode: statis (server tidak jalan).';});
+async function post(path,body){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return r.json();
+}
+async function ask(){
+  const d=await post('/api/ask',{question:$('q').value,text:$('text').value});
+  $('out').innerHTML=`<div class="card ${d.abstained?'abstain':'ok'}">
+    <b>${d.abstained?'ABSTAIN':'Jawaban bersitasi'}</b> <small>(${d.mode})</small>
+    <p>${d.answer}</p>
+    ${d.withheld_reason?`<p><small>Ditahan: ${d.withheld_reason}</small></p>`:''}
+    <ul>${(d.citations||[]).map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+}
+async function rec(){
+  const d=await post('/api/reconcile',{doc:$('text').value,bank:$('bank').value});
+  const li=a=>a.map(x=>`<li>Rp${x.amount_idr.toLocaleString('id-ID')} — ${x.citation}</li>`).join('');
+  $('rout').innerHTML=`<div class="card"><b>Cocok ${d.matched.length} baris</b>,
+    seimbang=${d.balanced}, selisih Rp${d.difference_idr.toLocaleString('id-ID')}
+    <p>Hanya di dokumen:</p><ul>${li(d.doc_only)}</ul>
+    <p>Hanya di bank:</p><ul>${li(d.bank_only)}</ul></div>`;
+}
+</script></body></html>

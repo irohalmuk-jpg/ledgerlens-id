@@ -1,0 +1,4 @@
+Invoice INV-001 PT Contoh Medika Rp1.500.000
+Invoice INV-002 PT Contoh Medika Rp2.000.000,00
+Biaya kirim Rp750 ribu
+Retur barang (Rp250.000)
