@@ -35,28 +35,74 @@ Retur barang (Rp250.000)</textarea>
 
 <script>
 const $=id=>document.getElementById(id);
-fetch('/api/health').then(r=>r.json()).then(d=>{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let serverOk=false;
+fetch('/api/health').then(r=>{if(!r.ok)throw 0;return r.json();}).then(d=>{
+  serverOk=true;
   $('mode').textContent = d.mode==='token-factory-live'
     ? 'Mode: Nebius Token Factory (live).'
     : 'Mode: MOCK lokal (belum ada API key) — narasi deterministik dari baris bersitasi, bukan panggilan model.';
-}).catch(()=>{$('mode').textContent='Mode: statis (server tidak jalan).';});
+}).catch(()=>{$('mode').textContent='Mode: DEMO STATIS (GitHub Pages, tanpa server/API key) — logika bukti yang sama jalan di browser, bukan panggilan model live.';});
 async function post(path,body){
   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error('server '+r.status);
   return r.json();
 }
+// --- Static fallback: same cited-evidence logic as ledgerlens.py, in-browser ---
+const AMOUNT=/(\()?\s*Rp\s?([\d.]+(?:,\d+)?)\s*(juta|ribu|rb|jt)?\s*(\))?/gi;
+const MULT={juta:1e6,jt:1e6,ribu:1e3,rb:1e3};
+function parseIdr(num,unit){
+  if(unit)return Math.round(parseFloat(num.replace(/\./g,'').replace(',','.'))*MULT[unit.toLowerCase()]);
+  return parseInt(num.split(',')[0].replace(/\./g,''),10);
+}
+function extract(text){
+  const rows=[];
+  text.split('\n').forEach((line,i)=>{
+    for(const m of line.matchAll(AMOUNT)){
+      let a=parseIdr(m[2],m[3]); if(m[1])a=-a;
+      rows.push({line:i+1,amount_idr:a,source:line.trim()});
+    }
+  });
+  return rows;
+}
+const fmt=a=>(a<0?'-':'')+'Rp'+Math.abs(a).toLocaleString('id-ID');
+const cite=r=>`baris ${r.line}: ${r.source}`;
+function askStatic(question,text){
+  const rows=extract(text);
+  if(!rows.length)return{answer:'Saya tidak punya nilai bersumber untuk itu.',citations:[],abstained:true,mode:'demo-statis'};
+  const total=rows.reduce((s,r)=>s+r.amount_idr,0);
+  const big=rows.reduce((m,r)=>r.amount_idr>m.amount_idr?r:m);
+  return{answer:`Dari ${rows.length} baris bersumber, totalnya ${fmt(total)}. Nominal terbesar ${fmt(big.amount_idr)} (baris ${big.line}).`,
+    citations:rows.map(cite),abstained:false,mode:'demo-statis'};
+}
+function recStatic(docText,bankText){
+  const doc=extract(docText),pool=extract(bankText),matched=[],docOnly=[];
+  for(const r of doc){
+    const i=pool.findIndex(b=>b.amount_idr===r.amount_idr);
+    if(i<0)docOnly.push(r);else{pool.splice(i,1);matched.push(r);}
+  }
+  const diff=docOnly.reduce((s,r)=>s+r.amount_idr,0)-pool.reduce((s,r)=>s+r.amount_idr,0);
+  return{matched,doc_only:docOnly.map(r=>({amount_idr:r.amount_idr,citation:cite(r)})),
+    bank_only:pool.map(r=>({amount_idr:r.amount_idr,citation:cite(r)})),
+    difference_idr:diff,balanced:!docOnly.length&&!pool.length};
+}
 async function ask(){
-  const d=await post('/api/ask',{question:$('q').value,text:$('text').value});
+  let d;
+  try{ if(!serverOk)throw 0; d=await post('/api/ask',{question:$('q').value,text:$('text').value}); }
+  catch(e){ d=askStatic($('q').value,$('text').value); }
   $('out').innerHTML=`<div class="card ${d.abstained?'abstain':'ok'}">
-    <b>${d.abstained?'ABSTAIN':'Jawaban bersitasi'}</b> <small>(${d.mode})</small>
-    <p>${d.answer}</p>
-    ${d.withheld_reason?`<p><small>Ditahan: ${d.withheld_reason}</small></p>`:''}
-    <ul>${(d.citations||[]).map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+    <b>${d.abstained?'ABSTAIN':'Jawaban bersitasi'}</b> <small>(${esc(d.mode)})</small>
+    <p>${esc(d.answer)}</p>
+    ${d.withheld_reason?`<p><small>Ditahan: ${esc(d.withheld_reason)}</small></p>`:''}
+    <ul>${(d.citations||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`;
 }
 async function rec(){
-  const d=await post('/api/reconcile',{doc:$('text').value,bank:$('bank').value});
-  const li=a=>a.map(x=>`<li>Rp${x.amount_idr.toLocaleString('id-ID')} — ${x.citation}</li>`).join('');
+  let d;
+  try{ if(!serverOk)throw 0; d=await post('/api/reconcile',{doc:$('text').value,bank:$('bank').value}); }
+  catch(e){ d=recStatic($('text').value,$('bank').value); }
+  const li=a=>a.map(x=>`<li>${fmt(x.amount_idr)} — ${esc(x.citation)}</li>`).join('');
   $('rout').innerHTML=`<div class="card"><b>Cocok ${d.matched.length} baris</b>,
-    seimbang=${d.balanced}, selisih Rp${d.difference_idr.toLocaleString('id-ID')}
+    seimbang=${d.balanced}, selisih ${fmt(d.difference_idr)}
     <p>Hanya di dokumen:</p><ul>${li(d.doc_only)}</ul>
     <p>Hanya di bank:</p><ul>${li(d.bank_only)}</ul></div>`;
 }

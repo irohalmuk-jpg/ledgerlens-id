@@ -5,6 +5,10 @@ documents (invoices, vouchers, bank history) → it extracts, reconciles, and
 answers with line-level citations. A figure with no source is withheld
 (abstain), never invented.
 
+**Try it:** https://irohalmuk-jpg.github.io/ledgerlens-id/ — static demo
+(labeled in-page): the same cited-evidence logic runs in your browser.
+The live Token Factory path runs via `server.py` with an API key (below).
+
 ## Problem
 Indonesian SMEs reconcile invoices against bank statements by hand in
 spreadsheets. A generic LLM is dangerous here: one invented amount = a wrong
