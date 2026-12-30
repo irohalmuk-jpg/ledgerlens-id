@@ -1,6 +1,6 @@
 # Submission packet — LedgerLens ID, Nebius AI Builder Hackathon
 
-Status 30 Des 2026: lokal siap publish, BELUM publish/submit.
+Status 30 Des 2026: PUBLISHED — repo https://github.com/irohalmuk-jpg/ledgerlens-id (PUBLIC, master), demo statis berlabel https://irohalmuk-jpg.github.io/ledgerlens-id/ (HTTP 200 terverifikasi). BELUM submit Devpost.
 Deadline 11 Mar 2027 12:00 Pacific (~12 Mar 2027 03:00 WIB) — target
 submit selesai 11 Mar 2027 WIB. Hadiah Grand $20.000 / 2nd $15.000 /
 3rd $10.000 / Best NVIDIA $5.000 (tunai), Tavily $5.000 kredit,
@@ -21,8 +21,7 @@ Composio 1 thn Pro + $4.000 kredit. Satu proyek maks 1 Overall + 1 Bonus.
    jangan lewat chat. Verifikasi model id Nemotron dari katalog resmi.
 3. Bukti live: satu call `/models` + satu chat completion, catat hasil
    gate pada jawaban model asli. Perbaiki prompt bila gate sering menolak.
-4. Publish repo publik GitHub + lisensi MIT (sudah di root), demo URL
-   atau instruksi lokal (sudah di README).
+4. ~~Publish repo~~ SELESAI 30 Des 2026 (lihat status di atas).
 5. Video YouTube publik ≤3 menit, audio Inggris menjelaskan pemakaian
    Nebius: masalah UMKM → ekstraksi bersitasi → model di belakang gate →
    nominal karangan ditahan → rekonsiliasi selisih.
